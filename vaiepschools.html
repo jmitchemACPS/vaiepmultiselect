@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Virginia IEP School Permissions</title>
+
+  ~[wc:UI_js_includes]
+  ~[wc:commonscripts]
+
+  <script type="text/javascript" src="multiselect_Script.js"></script>
+  <link href="jquery.multiselectSD.css" rel="stylesheet" type="text/css">
+
+  <link href="/images/css/screen.css" rel="stylesheet" media="screen">
+  <link href="/images/css/print.css" rel="stylesheet" media="print">
+
+  <script>
+    // Save selected values from multi-select into hidden field
+    function saveValuesMulti(eleFrom, eleTo) {
+      var theList = "";
+      for (var i = 0; i < eleFrom.options.length; i++) {
+        if (eleFrom.options[i].selected && eleFrom.options[i].value !== "") {
+          theList += eleFrom.options[i].value + ",";
+        }
+      }
+      eleTo.value = theList;
+      console.log("Saving to hidden field:", eleTo.id, eleTo.value);
+    }
+
+    // Load selected values from hidden field back into the multi-select
+    function loadValuesMulti(eleFrom, eleHidden) {
+      if (eleHidden.value === "") {
+        for (var i = 0; i < eleFrom.options.length; i++) {
+          eleFrom.options[i].selected = false;
+        }
+        return;
+      }
+
+      var Arr = eleHidden.value.split(",");
+      var selArr = [], removals = [];
+
+      for (var i = 0; i < eleFrom.options.length; i++) {
+        for (var j = 0; j < Arr.length - 1; j++) {
+          if (eleFrom.options[i].value === Arr[j]) {
+            selArr.push({ text: eleFrom.options[i].text, value: eleFrom.options[i].value });
+            removals.push(i);
+          }
+        }
+      }
+
+      removals.sort((a, b) => a - b);
+      for (i = removals.length - 1; i >= 0; i--) {
+        eleFrom.options.remove(removals[i]);
+      }
+
+      for (i = selArr.length - 1; i >= 0; i--) {
+        eleFrom.insertBefore(new Option(selArr[i].text, selArr[i].value), eleFrom.firstChild);
+        eleFrom.options[0].selected = true;
+      }
+    }
+  </script>
+</head>
+
+<body>
+  ~[wc:admin_header_frame_css]
+
+  <!-- Breadcrumb -->
+  <a href="/admin/home.html" target="_top">~[text:psx.html.admin_faculty.edit.start_page]</a> &gt;
+  <a href="/admin/faculty/search.html?searchtype=staff" target="_top">~[text:psx.html.admin_faculty.edit.staff]</a> &gt;
+  <a href="/admin/faculty/home.html?selectteacher=nosearch" target="_top">~[text:psx.html.admin_faculty.edit.select_a_staff_member]</a> &gt;
+  ~[text:psx.htmlc.ba.product] ~[text:psx.htmlc.ba.contacts] for ~(lastfirst)
+
+  ~[wc:admin_navigation_frame_css]
+  ~[wc:changes_saved_or_deleted_header]
+
+  <h1>Virginia IEP School Permissions</h1>
+<p>If a staff member needs a role in Virginia IEP that is different than their listed default role, please set a role.  If a staff member needs access to schools other than their default schools, please select all schools needed, including any schools listed in the default schools list.</p>
+  <div class="box-round">
+    <div id="supportHolder">
+      <div class="center">
+        <h1 id="supportHeader"></h1>
+      </div>
+
+      <form action="vaiepschools.html?frn=~(gpv.frn)~[if.gpv.recordSaved=]&recordSaved=1[/if]"
+            method="POST"
+            onsubmit="saveValuesMulti(document.getElementById('vaiep_school_list_text'), document.getElementById('vaiep_school_list')); return true;">
+
+        <input type="hidden" name="frn" value="~(gpv.frn)">
+        ~[DirectTable.Select:U_USERS_ROLES;usersdcid:~(USERS_DCID)]
+        <div><input type="hidden" name="[U_USERS_ROLES]usersdcid" value="~(USERS_DCID)" id="USERSDCID" /></div>
+
+        <table border="0" cellspacing="0" cellpadding="3">
+          <tr class="VaIEPRole">
+            <td class="bold">Default Role</td>
+            <td colspan="2" class="bold">Default School(s)</td>
+          </tr>
+          <tr>
+            ~[tlist_sql;
+                  select case when u.SIF_StatePRID is not null then 'General Education'
+                              else 'None' end as default_role,
+                         listagg(case when cscl.shortname is not null then cscl.shortname else scl.name end || ' (' || trim(to_char(scl.school_number,'0000')) || ')', ' | ') 
+                                 within group (order by case when ss.schoolid = u.homeschoolid then 1 else 2 end, scl.schoolgroup, scl.sortorder) as default_scllist
+                  from users u inner join schoolstaff ss   on u.dcid = ss.users_dcid
+                               inner join schools     scl  on ss.schoolid = scl.school_number
+                               left join  u_schools   cscl on scl.dcid = cscl.schoolsdcid
+                  where u.dcid = ~(USERS_DCID)
+                    and ss.status = 1
+                    and scl.issummerschool != 1
+                    and scl.school_number not in (900,1060,9,99,999,999999,34,130,9100,9300,9400,9600,9998,1111,1114)
+                  group by u.dcid, u.SIF_StatePRID;]
+                <td><i>~(default_role)</i></td>
+                <td colspan="2"><i>~(default_scllist)</i></td>
+                [/tlist_sql]
+          </tr>
+          <tr class="VaIEPRole">
+            <td class="bold">Virginia IEP Role</td>
+            <td colspan="2" class="bold">Select the appropriate buildings the user should have access to.</td>
+          </tr>
+          <tr>
+            <td>
+               <select name="[Users.U_USERS_ROLES]VAIEP" id="vaieprole">
+                  <option value=""></option>
+                  <option value="Super Division Administrator">Super Division Administrator</option>
+                  <option value="Administrator">Administrator</option>
+                  <option value="IT Administrator">IT Administrator</option>
+                  <option value="School Based Administrator">School Based Administrator</option>
+                  <option value="Special Education Teacher">Special Education Teacher</option>
+                  <option value="Related Services">Related Services</option>
+                  <option value="School Psychologist/ Counselor/ Social Worker">School Psychologist/ Counselor/ Social Worker</option>
+                  <option value="General Education">General Education</option>
+                  <option value="View Only">View Only</option>
+                  <option value="Special Education Teacher - IEP, Eligibility Only">Special Education Teacher - IEP, Eligibility Only</option>
+                  <option value="Super Division Administrator - MED">Super Division Administrator - MED</option>
+                  <option value="Administrator - MED">Administrator - MED</option>
+                  <option value="School Based  Administrator - MED">School Based  Administrator - MED</option>
+                  <option value="Related Services - MED">Related Services - MED</option>
+                  <option value="School Psychologist/ Counselor/ Social Worker - MED">School Psychologist/ Counselor/ Social Worker - MED</option>
+                  <option value="Health Professional">Health Professional</option>
+                </select>
+             </td> 
+            <td>
+              <select class="ms-options-wrap"
+                      name="[U_USERS_ROLES]vaiep_school_list_text"
+                      multiple="multiple"
+                      id="vaiep_school_list_text"
+                      onChange="saveValuesMulti(this, document.getElementById('vaiep_school_list'))">
+                ~[tlist_sql;
+                  SELECT to_char(scl.school_number,'0000') as snum, case when cscl.shortname is not null then cscl.shortname else scl.name end as sschool
+                  FROM schools scl left join u_schools cscl on scl.dcid = cscl.schoolsdcid
+                  WHERE scl.issummerschool != 1
+                    and scl.school_number not in (900,1060,9,99,999,999999,34,130,9100,9300,9400,9600,9998,1111,1114)
+                  ORDER BY scl.schoolgroup,scl.sortorder;]
+                <option value="~(snum)">~(sschool)</option>
+                [/tlist_sql]
+              </select>
+              <input type="hidden" name="[U_USERS_ROLES]vaiep_school_list" value="" id="vaiep_school_list">
+            </td>
+          </tr>
+        </table>
+
+        <script type="text/javascript">
+          loadValuesMulti(document.getElementById('vaiep_school_list_text'), document.getElementById('vaiep_school_list'));
+        </script>
+
+        <div class="button-row">
+          <input type="hidden" name="ac" value="prim">
+          ~[submitbutton]
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="jquery.multiselectSD.js"></script>
+  <script>
+    $j('select[multiple]').multiselect({
+      columns: 3,
+      placeholder: 'Select Appropriate Schools',
+      maxPlaceholderWidth: 500,
+      maxWidth: 500,
+      onOptionClick: function (element, option) {
+        $j(document).find('.ms-search input').val(""); // reset search
+      }
+    });
+  </script>
+
+  ~[wc:admin_footer_css]
+</body>
+</html>
